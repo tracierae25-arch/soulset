@@ -548,7 +548,7 @@ function vAddPhoto(e,cat){const f=e.target.files&&e.target.files[0];if(!f)return
     const max=1200;let w=img.width,h=img.height;if(w>h&&w>max){h=Math.round(h*max/w);w=max;}else if(h>=w&&h>max){w=Math.round(w*max/h);h=max;}
     const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
     const data=c.toDataURL("image/jpeg",0.72);const id=Date.now()+"";
-    try{await idbPut(id,data);}catch(_){}
+    try{await idbPut(id,data);}catch(_){toast("Photo could not be saved. Please try a smaller image.");return;}
     S.visions.push({id,cat,type:'photo',hasImg:true,x:0.5,y:0.45,w:0.55,rot:(Math.random()*8-4),z:vMaxZ(cat)+1});
     save();render('vision');window.__vsel=id;setTimeout(()=>vSelect(id),60);toast("Added to your board ✦");
   };img.src=rd.result;};rd.readAsDataURL(f);}
@@ -617,8 +617,8 @@ function rMe(){
      ${row("Restore purchase",`<button class="link" onclick="restore()" style="font-size:.85rem">Restore</button>`)}
    </div>
    <div style="height:1rem"></div>
-   <button class="btn btn-ghost btn-block" onclick="resetAll()">Sign out / reset</button>
-   <p class="center muted" style="font-size:.72rem;margin-top:1.4rem;opacity:.7">Soulset · made with ✦ · v1.0</p>
+   <button class="btn btn-ghost btn-block" onclick="resetAll()">Reset preview data</button>
+   <p class="center muted" style="font-size:.72rem;margin-top:1.4rem;opacity:.7">Soulset · development preview</p>
   `;
   const sel=document.getElementById("affSel"); if(sel)sel.value=S.settings.affirmation;
 }
@@ -650,8 +650,30 @@ function restore(){toast("Purchase restoration requires the future Stripe integr
 function legal(x){window.open(x==='terms'?'terms.html':'privacy.html','_blank');}
 
 /* ---- data / reset ---- */
-function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="soulset-development-backup.json";a.click();toast("Backup downloaded ✦");}
-function resetAll(){openSheet(`<div class="grab"></div><h2 class="sec center">Sign out & reset?</h2><p class="sec-sub center">This clears your entries on this device. Export a backup first if you'd like to keep them.</p><button class="btn btn-ghost btn-block" onclick="exportData()">Download backup</button><button class="btn btn-block" style="margin-top:.6rem;background:rgba(200,60,100,.12);color:#c23b67" onclick="localStorage.removeItem(KEY);location.reload()">Yes, reset everything</button><button class="btn btn-ghost btn-block" style="margin-top:.6rem" onclick="closeSheet()">Cancel</button>`);}
+async function exportData(){
+  try {
+    const snapshot={...S,visions:S.visions.map(v=>({...v}))};
+    delete snapshot.premium; delete snapshot.previewPlan;
+    const images={};const missing=[];
+    for(const v of snapshot.visions.filter(v=>v.type==='photo')){
+      try{const data=await idbGet(v.id);if(typeof data==='string'&&data.startsWith('data:image/'))images[v.id]=data;else missing.push(v.id);}catch(e){missing.push(v.id);}
+    }
+    const backup={format:"soulset-backup",version:1,exportedAt:new Date().toISOString(),data:snapshot,images,missingImages:missing};
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download="soulset-development-backup.json";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast(missing.length?"Backup downloaded; "+missing.length+" photo(s) missing.":"Full local backup downloaded ✦");
+  } catch(e){toast("Could not export your backup. Please try again.");}
+}
+async function resetPreviewData(){
+  try{
+    const db=await idbOpen();
+    await new Promise((res,rej)=>{const t=db.transaction("img","readwrite");t.objectStore("img").clear();t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});
+    db.close();localStorage.removeItem(KEY);location.reload();
+  }catch(e){toast("Could not clear all data. Please try again.");}
+}
+function resetAll(){openSheet(`<div class="grab"></div><h2 class="sec center">Reset this preview?</h2><p class="sec-sub center">This clears your preview entries and photos on this device. Export a backup first if you'd like to keep them.</p><button class="btn btn-ghost btn-block" onclick="exportData()">Download backup</button><button class="btn btn-block" style="margin-top:.6rem;background:rgba(200,60,100,.12);color:#c23b67" onclick="resetPreviewData()">Yes, reset everything</button><button class="btn btn-ghost btn-block" style="margin-top:.6rem" onclick="closeSheet()">Cancel</button>`);}
 
 /* ---- daily reminders (local notifications) ---- */
 const REMINDER_MSGS=["Your daily ritual awaits ✦","A moment of gratitude? 🌙","Pause, breathe, give thanks ✦","Time to tend your inner garden 🌿","What are you grateful for today? ✦","Keep your streak glowing ✦","A mindful minute, just for you 🌙"];
