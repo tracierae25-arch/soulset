@@ -17,6 +17,11 @@ async function main(){
  vm.runInContext('finishOnb()',c);assert.equal(c.appStarted,true);
  assert.equal(JSON.parse(storage.get('soulset:development:v1')).onboarded,true);
  c=newContext();vm.runInContext('boot()',c);assert.equal(c.appStarted,true);assert.equal(c.onboardShown,undefined);
+ assert.match(vm.runInContext('ritualProgressMarkup()',c),/0 of 4/);
+ vm.runInContext('day().affirmDone=true;day().mood=0;saveReflectionDraft("A quiet moment");saveGratitudeDraft(0,"A cup of tea")',c);
+ assert.match(vm.runInContext('ritualProgressMarkup()',c),/4 of 4/);
+ assert.match(vm.runInContext('moodWeekMarkup()',c),/Very low/);
+ c=newContext();assert.match(vm.runInContext('ritualProgressMarkup()',c),/4 of 4/);
  vm.runInContext('openPaywall()',c);assert.ok(node('sheet').innerHTML.includes('No payment details'));
  vm.runInContext('previewPlan="monthly";demoUnlock()',c);
  assert.equal(JSON.parse(storage.get('soulset:development:v1')).previewPlan,'monthly');
@@ -28,6 +33,6 @@ async function main(){
  assert.equal(backup.data.premium,undefined);assert.equal(backup.missingImages.length,0);
  vm.runInContext('manageSub()',c);assert.equal(JSON.parse(storage.get('soulset:development:v1')).premium,false);
  assert.ok(!src.includes('buy.stripe.com'));assert.ok(!src.includes('handleReturn'));assert.equal(storage.has('soulset:v1'),false);
- console.log('PASS: guest onboarding, paywall, preview unlock/revoke, photo backup, isolated storage and no live checkout.');
+ console.log('PASS: guest onboarding, paywall, preview unlock/revoke, photo backup, daily ritual progress, mood history, draft persistence, isolated storage and no live checkout.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
