@@ -300,7 +300,10 @@ const CONFIG = {
 };
 
 /* ---- tiny store ---- */
-const KEY="soulset:development:v1";
+const SANDBOX_BILLING=typeof location!=="undefined"&&location.origin==="http://localhost:8000";
+const KEY=SANDBOX_BILLING?"soulset:billing-test:v1":"soulset:development:v1";
+let membership={premium:false,status:"none"}, billingUser=null, billingClient=null, billingGeneration=0, billingBusy=false, recoveryMode=false;
+function hasPremium(){return SANDBOX_BILLING?membership.premium===true:S.premium===true;}
 const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 let S = load();
 function load(){ try{const s=JSON.parse(localStorage.getItem(KEY))||fresh(); s.settings=s.settings||{affirmation:"Empowering"}; s.settings.reminder=s.settings.reminder||{on:false,time:"20:00"}; return s;}catch(e){return fresh()} }
@@ -362,13 +365,13 @@ function go(id){current=id;document.querySelectorAll(".screen").forEach(e=>e.cla
 
 /* ---- premium gate ---- */
 function requirePremium(featureName){
-  if(S.premium)return true;
+  if(hasPremium())return true;
   openPaywall(featureName);return false;
 }
 
 /* ============ RENDER ============ */
 function render(id){({today:rToday,gratitude:rGrat,habits:rHabits,vision:rVision,moon:rMoon,me:rMe}[id])();updatePremChip();}
-function updatePremChip(){const c=document.getElementById("premChip");if(S.premium){c.className="premchip active";c.textContent="✦ Preview active";}else{c.className="premchip";c.textContent="✦ Preview Premium";}}
+function updatePremChip(){const c=document.getElementById("premChip");if(hasPremium()){c.className="premchip active";c.textContent=SANDBOX_BILLING?"✦ Test Premium":"✦ Preview active";}else{c.className="premchip";c.textContent=SANDBOX_BILLING?"✦ Test Premium":"✦ Preview Premium";}}
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening";}
 
@@ -455,12 +458,12 @@ function rHabits(){
    <p class="sec-sub">Small acts of self-care, every day.</p>
    ${S.habits.length?S.habits.map((h,i)=>{const done=h.log&&h.log[k];return `<div class="item ${done?'done':''}"><button class="check" onclick="toggleHabit(${i})">${done?'✓':''}</button><div class="it-name">${esc(h.name)}<div class="it-sub">${habitStreak(h)} day streak</div></div><button onclick="delHabit(${i})" style="color:var(--faint);font-size:1.1rem">✕</button></div>`}).join(""):'<p class="muted" style="font-size:.9rem;margin-bottom:1rem">Add your first ritual below, like “Drink water”, “Move my body”, or “10 deep breaths”.</p>'}
    <button class="add" onclick="addHabit()">+ Add a ritual</button>
-   ${(!S.premium&&S.habits.length>=free)?'<p class="muted center" style="font-size:.78rem;margin-top:.9rem">Free includes 3 rituals · <a class="link" onclick="openPaywall(\'Unlimited rituals\')">unlock unlimited ✦</a></p>':''}
+   ${(!hasPremium()&&S.habits.length>=free)?'<p class="muted center" style="font-size:.78rem;margin-top:.9rem">Free includes 3 rituals · <a class="link" onclick="openPaywall(\'Unlimited rituals\')">unlock unlimited ✦</a></p>':''}
   `;
 }
 function habitStreak(h){let c=0,d=new Date();for(;;){const k=todayKey(d);if(h.log&&h.log[k]){c++;d.setDate(d.getDate()-1);}else{if(k===todayKey())d.setDate(d.getDate()-1);else break;}if(c>3650)break;}return c;}
 function toggleHabit(i){const k=todayKey();const h=S.habits[i];h.log=h.log||{};h.log[k]=!h.log[k];save();render('habits');buildNav();}
-function addHabit(){if(!S.premium&&S.habits.length>=3){return openPaywall("Unlimited rituals");}
+function addHabit(){if(!hasPremium()&&S.habits.length>=3){return openPaywall("Unlimited rituals");}
   openSheet(`<div class="grab"></div><h2 class="sec center">New ritual</h2><p class="sec-sub center">What small act will you commit to?</p>
    <input id="habitInput" placeholder="e.g. 10 minutes of stillness" />
    <button class="btn btn-primary btn-block" style="margin-top:1rem" onclick="commitHabit()">Add ritual ✦</button>`);
@@ -470,7 +473,7 @@ function delHabit(i){S.habits.splice(i,1);save();render('habits');}
 
 function rVision(){
   let cat=window.__visionCat||"Life";
-  if(!S.premium){
+  if(!hasPremium()){
     document.getElementById("s-vision").innerHTML=`
      <h2 class="sec">Vision Board</h2><p class="sec-sub">What you are calling into existence.</p>
      <div class="lockcard"><div class="ic">✦</div><p class="serif" style="font-size:1.4rem;margin:.5rem 0 .2rem">Manifest with intention</p>
@@ -592,13 +595,13 @@ function vEditText(id){const v=S.visions.find(x=>x.id===id);if(!v)return;
 function vSaveText(id){const v=S.visions.find(x=>x.id===id);if(!v)return;v.text=document.getElementById("vTextIn").value.trim();save();closeSheet();render('vision');}
 function vDelEl(v){if(v.type==='photo'){idbDel(v.id).catch(()=>{});}S.visions=S.visions.filter(x=>x.id!==v.id);if(window.__vsel===v.id)window.__vsel=null;save();render('vision');}
 /* ---- local media store (vision board photos, kept on device) ---- */
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open("soulset-development-media",1);r.onupgradeneeded=()=>{r.result.createObjectStore("img");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(SANDBOX_BILLING?"soulset-billing-test-media":"soulset-development-media",1);r.onupgradeneeded=()=>{r.result.createObjectStore("img");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbPut(k,v){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readwrite");t.objectStore("img").put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 async function idbGet(k){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readonly");const rq=t.objectStore("img").get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});}
 async function idbDel(k){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readwrite");t.objectStore("img").delete(k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 
 function rMoon(){
-  if(!S.premium){
+  if(!hasPremium()){
     document.getElementById("s-moon").innerHTML=`
      <h2 class="sec">Moon Energy</h2><p class="sec-sub">Today’s estimated lunar phase: ${moonPhase().name}</p>
      <div class="moondisc"></div>
@@ -630,8 +633,8 @@ function rMe(){
      <div class="stat"><b>${S.visions.length}</b><span>Intentions</span></div>
    </div>
    ${moodWeekMarkup()}
-    ${S.premium?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
-   :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals, unlimited everything & your complete journal.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Try Premium preview ✦</button></div>`}
+    ${SANDBOX_BILLING?billingCard():hasPremium()?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
+   :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals and unlimited daily habits.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Try Premium preview ✦</button></div>`}
    <div style="height:1.4rem"></div>
    <p class="label">Settings</p>
    <div class="card" style="padding:.4rem 0">
@@ -639,7 +642,7 @@ function rMe(){
      ${row("Daily reminder",`<span style="display:inline-flex;align-items:center;gap:.5rem"><input type="time" value="${S.settings.reminder.time}" onchange="setReminderTime(this.value)" style="width:auto;padding:.3rem .5rem;background:transparent;border:1px solid var(--line);color:var(--gold);font-family:inherit"><button class="link" onclick="toggleReminder()" style="font-size:.85rem">${S.settings.reminder.on?'On ✓':'Turn on'}</button></span>`)}
      ${S.settings.reminder.on?row("","<button class='link' onclick='testReminder()' style='font-size:.8rem'>Send a test reminder now</button>"):""}
      ${row("Export my data",`<button class="link" onclick="exportData()" style="font-size:.85rem">Download</button>`)}
-     ${S.premium?row("Premium preview",`<button class="link" onclick="manageSub()" style="font-size:.85rem">End preview</button>`):''}
+     ${SANDBOX_BILLING?"":hasPremium()?row("Premium preview",`<button class="link" onclick="manageSub()" style="font-size:.85rem">End preview</button>`):''}
      ${row("Restore purchase",`<button class="link" onclick="restore()" style="font-size:.85rem">Restore</button>`)}
    </div>
    <div style="height:1rem"></div>
@@ -653,6 +656,7 @@ function row(l,r){return `<div style="display:flex;justify-content:space-between
 /* ---- development paywall: no Stripe redirects or real transactions ---- */
 let previewPlan="yearly";
 function openPaywall(feature){
+  if(SANDBOX_BILLING)return sandboxPaywall(feature);
   const m=CONFIG.prices.monthly,y=CONFIG.prices.yearly;
   openSheet(`
    <button class="x" aria-label="Close" onclick="closeSheet()">✕</button><div class="grab"></div>
@@ -670,10 +674,82 @@ function openPaywall(feature){
    <small class="fine">Illustrative pricing only. Billing is disabled in this development build. Reflections are stored on this device.</small>
   `);
 }
-function demoUnlock(){S.premium=true;S.previewPlan=previewPlan;save();closeSheet();updatePremChip();render(current);toast("Test preview unlocked ✦ No charge");}
-function manageSub(){S.premium=false;S.previewPlan=null;save();render(current);toast("Test preview ended. No subscription existed.");}
-function restore(){toast("Purchase restoration requires the future Stripe integration. No payments are enabled.");}
+function demoUnlock(){if(SANDBOX_BILLING)return;S.premium=true;S.previewPlan=previewPlan;save();closeSheet();updatePremChip();render(current);toast("Test preview unlocked ✦ No charge");}
+function manageSub(){if(SANDBOX_BILLING)return billingAction("portal");S.premium=false;S.previewPlan=null;save();render(current);toast("Test preview ended. No subscription existed.");}
+function restore(){if(SANDBOX_BILLING)return refreshMembership(true);toast("Purchase restoration requires the future Stripe integration. No payments are enabled.");}
 function legal(x){window.open(x==='terms'?'terms.html':'privacy.html','_blank');}
+
+
+/* ---- Sandbox account and billing client. Never enabled on the live domain. ---- */
+const BILLING_URL="https://nyeuidnbhrgxjylaanfk.supabase.co";
+const BILLING_PUBLIC_KEY="sb_publishable_aRw5XguXBdzz6Asbdf-kIw_8b7-A4AZ";
+function billingCard(){
+ const status=membership.status==="unavailable"?"Membership could not be verified. Try again online.":hasPremium()?"Test Premium access is verified.":"No verified Premium access.";
+ return '<div class="card center"><p class="serif" style="font-size:1.25rem">Your test account</p><p class="muted">'+(billingUser?esc(billingUser.email||"Signed in"):"Sign in to test account access. No real payments.")+'</p><p class="muted">'+status+'</p><button class="btn btn-primary btn-block" onclick="'+(billingUser?"sandboxPaywall()":"openAccount()")+'">'+(billingUser?"Test membership":"Sign in or create account")+'</button>'+(billingUser?'<button class="link" onclick="refreshMembership(true)">Refresh membership</button> · <button class="link" onclick="signOutBilling()">Sign out</button>':"")+'<small class="fine">Your journal remains on this device and is not synced to your account.</small></div>';
+}
+function billingRerender(){if(document.getElementById("app").style.display==="flex")render(current);}
+async function initBilling(){
+ try{
+  const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm");
+  billingClient=createClient(BILLING_URL,BILLING_PUBLIC_KEY,{auth:{flowType:"pkce",storageKey:"soulset-billing-sandbox-auth",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  billingClient.auth.onAuthStateChange((event,session)=>{
+   if(event==="PASSWORD_RECOVERY")recoveryMode=true;
+   const next=session?.user||null;
+   if(next?.id!==billingUser?.id||!next){billingGeneration++;membership={premium:false,status:"none"};}
+   billingUser=next;
+   setTimeout(()=>{billingRerender();if(recoveryMode){openAccount("recovery");}else if(next){refreshMembership(false);}},0);
+  });
+  addEventListener("online",()=>refreshMembership(false));
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshMembership(false);});
+  setInterval(()=>{if(document.visibilityState==="visible"&&billingUser)refreshMembership(false);},60000);
+ }catch(_){membership={premium:false,status:"unavailable"};billingRerender();toast("Test accounts are unavailable. Please try again online.");}
+}
+async function billingRequest(action,plan){
+ if(!billingClient||!billingUser)throw Error("Sign in first.");
+ const {data,error}=await billingClient.auth.getSession();if(error||!data.session)throw Error("Sign in again.");
+ const res=await fetch(BILLING_URL+"/functions/v1/soulset-billing",{method:"POST",headers:{"Content-Type":"application/json",apikey:BILLING_PUBLIC_KEY,Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,plan}),cache:"no-store"});
+ const body=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof body.error==="string"?body.error:"Test billing unavailable.");
+ return body;
+}
+async function refreshMembership(notify){
+ const run=++billingGeneration;if(!billingUser){billingRerender();if(notify)openAccount();return;}
+ try{const result=await billingRequest("status");if(run!==billingGeneration)return;membership={...result,premium:result.premium===true};if(notify)toast(hasPremium()?"Test membership verified.":"No active test membership.");}
+ catch(_){if(run!==billingGeneration)return;membership={premium:false,status:"unavailable"};if(notify)toast("Could not verify membership.");}
+ billingRerender();
+}
+function openAccount(mode="signin"){
+ if(!billingClient){toast("Test accounts are loading or unavailable. Try again online.");return;}
+ const recovery=mode==="recovery",reset=mode==="reset";
+ openSheet('<button class="x" aria-label="Close" onclick="closeSheet()">✕</button><div class="grab"></div><h2 class="sec">'+(recovery?"Choose a new password":reset?"Reset password":mode==="signup"?"Create test account":"Sign in to test account")+'</h2><p class="muted">Development only. Your journal stays on this device.</p><form onsubmit="submitAccount(event,\''+mode+'\')">'+(recovery?"":'<label class="label" for="billingEmail">Email address</label><input id="billingEmail" type="email" autocomplete="email" required>')+(reset?"":'<label class="label" for="billingPassword">Password</label><input id="billingPassword" type="password" autocomplete="'+(mode==="signin"?"current-password":"new-password")+'" '+(mode==="signin"?"":'minlength="12"')+' required>')+'<p id="billingMessage" role="status" class="muted"></p><button id="billingSubmit" class="btn btn-primary btn-block" type="submit">'+(recovery?"Save password":reset?"Send reset email":mode==="signup"?"Create account":"Sign in")+'</button></form>'+(recovery?"":'<button class="link" onclick="openAccount(\''+(mode==="signin"?"signup":"signin")+'\')">'+(mode==="signin"?"Create account":"Back to sign in")+'</button> · <button class="link" onclick="openAccount(\'reset\')">Forgot password?</button>'));
+}
+async function submitAccount(event,mode){
+ event.preventDefault();if(billingBusy||!billingClient)return;billingBusy=true;
+ const submit=document.getElementById("billingSubmit"),message=document.getElementById("billingMessage");
+ const email=document.getElementById("billingEmail")?.value.trim(),password=document.getElementById("billingPassword")?.value;
+ submit.disabled=true;message.textContent="Please wait…";
+ try{
+  const auth=billingClient.auth;let result;
+  if(mode==="signup")result=await auth.signUp({email,password,options:{emailRedirectTo:location.origin+"/"}});
+  else if(mode==="reset")result=await auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/"});
+  else if(mode==="recovery")result=await auth.updateUser({password});
+  else result=await auth.signInWithPassword({email,password});
+  if(result.error)throw Error("Account request failed. Check your details and try again.");
+  if(mode==="reset"||mode==="signup"&&!result.data.session){message.textContent="If an email can be sent, check your inbox and follow the link.";return;}
+  recoveryMode=false;closeSheet();toast("Account updated.");refreshMembership(false);
+ }catch(e){message.textContent=e.message||"Account request failed.";}
+ finally{billingBusy=false;submit.disabled=false;}
+}
+async function signOutBilling(){if(!billingClient)return;const {error}=await billingClient.auth.signOut();if(error){toast("Could not sign out. Please try again.");return;}billingGeneration++;billingUser=null;membership={premium:false,status:"none"};billingRerender();toast("Signed out. Local journal remains on this device.");}
+function sandboxPaywall(feature){
+ if(!billingUser)return openAccount();
+ openSheet('<button class="x" aria-label="Close" onclick="closeSheet()">✕</button><div class="grab"></div><h2 class="sec center">'+(feature?esc(feature):"Test Premium membership")+'</h2><p class="muted center">Stripe sandbox only. Never enter a real card. No real charges.</p><p>Vision board, moon rituals and unlimited habits.</p><p>£4.99/month or £35.99/year. A seven-day trial is available for eligible first-time subscribers.</p>'+(membership.hasOpen||hasPremium()?'<p>Manage your existing test membership.</p>':'<button class="btn btn-primary btn-block" onclick="billingAction(\'checkout\',\'monthly\')">Test monthly checkout</button><button class="btn btn-ghost btn-block" onclick="billingAction(\'checkout\',\'yearly\')">Test annual checkout</button>')+'<button class="btn btn-ghost btn-block" onclick="billingAction(\'portal\')">Manage test subscription</button><button class="link" onclick="refreshMembership(true)">Refresh access</button><p id="billingMessage" role="status" class="muted"></p>');
+}
+async function billingAction(action,plan){
+ if(billingBusy)return;billingBusy=true;const msg=document.getElementById("billingMessage");
+ try{if(msg)msg.textContent="Connecting to Stripe sandbox…";const result=await billingRequest(action,plan);const u=new URL(result.url);if(u.protocol!=="https:"||!["checkout.stripe.com","billing.stripe.com"].includes(u.hostname))throw Error("Unexpected payment link.");location.assign(u.href);}
+ catch(e){if(msg)msg.textContent=e.message||"Test billing unavailable.";else toast("Test billing unavailable.");}
+ finally{billingBusy=false;}
+}
 
 /* ---- data / reset ---- */
 async function exportData(){
@@ -780,6 +856,7 @@ function boot(){
   stars();
   if(!S.onboarded){showOnb();}
   else { startApp(); }
+  if(SANDBOX_BILLING) initBilling();
   // No service worker registration for this isolated preview.
   // Reminder scheduling is disabled in this isolated preview.
 }
