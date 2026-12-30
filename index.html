@@ -18,7 +18,7 @@
 <style>
 :root{
   --bg:#fbf5ef; --bg2:#f5ecf5; --bg3:#efe3f1;
-  --ink:#3f2a45; --muted:#8a7493; --faint:#b6a6bf;
+  --ink:#3f2a45; --muted:#725d7b; --faint:#806b89;
   --gold:#bd8a47; --gold2:#e7c486; --rose:#e3a9bf; --violet:#9b82d8;
   --line:rgba(123,90,140,.18); --card:rgba(255,255,255,.62); --card2:rgba(255,255,255,.82);
   --soft:rgba(123,90,140,.07);
@@ -87,6 +87,7 @@ h2.sec{font-family:var(--serif);font-size:1.5rem;font-weight:500;margin:.2rem 0 
 .hero .q{font-family:var(--serif);font-size:1.55rem;font-weight:500;line-height:1.3;font-style:italic}
 .hero .tag{font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem}
 
+.ritual-progress{margin-bottom:1rem;padding:1rem}.ritual-heading{display:flex;justify-content:space-between;align-items:center;gap:.5rem}.ritual-progress progress{width:100%;height:12px;accent-color:#9d7847}.ritual-list{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.7rem}.ritual-list span{font-size:.8rem;color:var(--muted)}.ritual-list .complete{color:#426c53;font-weight:600}.weekly-mood{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;text-align:center}.weekly-mood .mood-day{font-size:.7rem;color:var(--muted)}.weekly-mood .mood-icon{display:block;font-size:1.15rem;margin:.35rem 0}.premchip{min-height:44px} :focus-visible{outline:2px solid #65517a;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
 /* mood */
 .moodrow{display:flex;justify-content:space-between;gap:.4rem;margin-top:.8rem}
 .mood{flex:1;aspect-ratio:1;border-radius:16px;background:var(--card2);border:1px solid var(--line);font-size:1.5rem;display:flex;align-items:center;justify-content:center;transition:.2s}
@@ -371,12 +372,36 @@ function updatePremChip(){const c=document.getElementById("premChip");if(S.premi
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening";}
 
+const MOOD_LABELS=["Very low","Low","Neutral","Good","Very good"];
+const MOOD_ICONS=["😔","😕","😐","🙂","😊"];
+function ritualSteps(d=day()){
+ return [Boolean(d.affirmDone),Number.isInteger(d.mood)&&d.mood>=0&&d.mood<5,Boolean(d.gratitude?.some(x=>String(x||"").trim())),Boolean(d.reflection?.trim())];
+}
+function ritualProgressMarkup(){
+ const done=ritualSteps(),n=done.filter(Boolean).length;
+ return `<div class="ritual-heading"><h2 class="sec" style="margin:0;font-size:1.35rem">A little moment for you</h2><span class="muted" style="font-size:.76rem">${n} of 4</span></div>
+ <progress value="${n}" max="4" aria-label="Daily ritual progress">${n} of 4</progress>
+ <div class="ritual-list">${["Affirmation","Mood check-in","Gratitude","Reflection"].map((s,i)=>`<span class="${done[i]?'complete':''}">${done[i]?'✓':'○'} ${s}</span>`).join("")}</div>
+ <p class="muted" style="font-size:.78rem;margin:.75rem 0 0">${n===4?"You made time for yourself today.":"Do what feels right today. Even one moment counts."}</p>`;
+}
+function refreshRitualProgress(){const p=document.getElementById("ritualProgress");if(p)p.innerHTML=ritualProgressMarkup();}
+function saveReflectionDraft(v){day().reflection=v;save();refreshRitualProgress();}
+function saveGratitudeDraft(i,v){day().gratitude[i]=v;save();}
+function moodWeek(){
+ const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const m=S.days[todayKey(d)]?.mood;days.push({short:d.toLocaleDateString(undefined,{weekday:"short"}),date:d.toLocaleDateString(undefined,{month:"short",day:"numeric"}),m:Number.isInteger(m)&&m>=0&&m<5?m:null});}
+ return days;
+}
+function moodWeekMarkup(){
+ const week=moodWeek(),n=week.filter(d=>d.m!==null).length;
+ return `<div class="card" style="margin-bottom:1rem"><h2 class="sec" style="margin:0 0 .4rem">Your week in moods</h2><p class="muted" style="font-size:.8rem;margin:.2rem 0 .8rem">${n} of 7 days checked in. All feelings are welcome.</p><div class="weekly-mood">${week.map(d=>`<div class="mood-day" aria-label="${d.date}: ${d.m===null?'Not recorded':MOOD_LABELS[d.m]}">${d.short}<span class="mood-icon" aria-hidden="true">${d.m===null?'·':MOOD_ICONS[d.m]}</span></div>`).join("")}</div></div>`;
+}
 function rToday(){
   const d=day(), aff=pickDaily(AFFIRMATIONS[S.settings.affirmation]||AFFIRMATIONS.Empowering), prompt=pickDaily(PROMPTS), st=streak();
   const moods=["😔","😕","😐","🙂","😊"];
   document.getElementById("s-today").innerHTML=`
    <p class="hello">${greeting()},<br><span class="sp serif">${esc(S.name)||"beautiful soul"}</span> ✦</p>
    <p class="subtle">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p>
+    <div class="card ritual-progress" id="ritualProgress" aria-live="polite">${ritualProgressMarkup()}</div>
    <div class="streakrow">
      <div class="stat"><b>${st}</b><span>Day streak</span></div>
      <div class="stat"><b>${totalGratitudes()}</b><span>Gratitudes</span></div>
@@ -388,12 +413,12 @@ function rToday(){
      <button class="btn ${d.affirmDone?'btn-ghost':'btn-primary'}" style="margin-top:1rem" onclick="toggleAffirm()">${d.affirmDone?'✓ Repeated today':'I affirm this ✦'}</button>
    </div>
    <p class="label">How are you feeling?</p>
-   <div class="moodrow">${moods.map((m,i)=>`<button class="mood ${d.mood===i?'sel':''}" onclick="setMood(${i})">${m}</button>`).join("")}</div>
+   <div class="moodrow">${moods.map((m,i)=>`<button class="mood ${d.mood===i?'sel':''}" aria-label="${MOOD_LABELS[i]}" aria-pressed="${d.mood===i}" onclick="setMood(${i})">${m}</button>`).join("")}</div>
    <div style="height:1.2rem"></div>
    <div class="card">
      <div class="tag" style="font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:.5rem">Daily reflection</div>
      <p class="serif" style="font-size:1.2rem;line-height:1.4;margin:.1rem 0 .8rem">${prompt}</p>
-     <textarea id="reflectBox" rows="3" placeholder="Let it flow…" oninput="S.days[todayKey()].reflection=this.value">${esc(d.reflection)}</textarea>
+     <textarea id="reflectBox" rows="3" placeholder="Let it flow…" aria-label="Daily reflection" oninput="saveReflectionDraft(this.value)">${esc(d.reflection)}</textarea>
      <button class="btn btn-ghost btn-block" style="margin-top:.7rem" onclick="saveReflection()">Save reflection</button>
    </div>
    <div style="height:1rem"></div>
@@ -402,7 +427,7 @@ function rToday(){
 }
 function toggleAffirm(){day().affirmDone=!day().affirmDone;save();rToday();buildNav();}
 function setMood(i){day().mood=i;save();rToday();toast("Mood captured ✦");}
-function saveReflection(){day().reflection=document.getElementById("reflectBox").value;save();toast("Reflection saved ✦");}
+function saveReflection(){day().reflection=document.getElementById("reflectBox").value;save();refreshRitualProgress();toast("Reflection saved ✦");}
 
 function rGrat(){
   const d=day();
@@ -412,7 +437,7 @@ function rGrat(){
    <h2 class="sec">Gratitude</h2>
    <p class="sec-sub">Notice one, two or three things you're grateful for today.</p>
    <div class="card">
-     ${[0,1,2].map(i=>`<input style="margin-bottom:.6rem" placeholder="${['One','Two','Three'][i]}…" value="${esc(d.gratitude[i]||'')}" oninput="S.days[todayKey()].gratitude[${i}]=this.value">`).join("")}
+     ${[0,1,2].map(i=>`<input style="margin-bottom:.6rem" placeholder="${['One','Two','Three'][i]}…" value="${esc(d.gratitude[i]||'')}" aria-label="Gratitude ${i+1}" oninput="saveGratitudeDraft(${i},this.value)">`).join("")}
      <button class="btn btn-primary btn-block" onclick="saveGratitude()">Save today's gratitude ✦</button>
      ${d.gratitude.some(x=>x&&x.trim())?'<div class="saved-tag">✓ Saved for today</div>':''}
    </div>
@@ -575,7 +600,7 @@ async function idbDel(k){const db=await idbOpen();return new Promise((res,rej)=>
 function rMoon(){
   if(!S.premium){
     document.getElementById("s-moon").innerHTML=`
-     <h2 class="sec">Moon Energy</h2><p class="sec-sub">Align your rituals with the lunar cycle.</p>
+     <h2 class="sec">Moon Energy</h2><p class="sec-sub">Today’s estimated lunar phase: ${moonPhase().name}</p>
      <div class="moondisc"></div>
      <div class="lockcard"><div class="ic">🌙</div><p class="serif" style="font-size:1.3rem;margin:.5rem 0 .2rem">Flow with the moon</p>
      <p class="muted" style="font-size:.9rem;max-width:300px;margin:.3rem auto 0">Daily lunar phases with guided rituals for releasing, manifesting and resting in tune with the sky.</p>
@@ -604,7 +629,8 @@ function rMe(){
      <div class="stat"><b>${totalReflections()}</b><span>Reflections</span></div>
      <div class="stat"><b>${S.visions.length}</b><span>Intentions</span></div>
    </div>
-   ${S.premium?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
+   ${moodWeekMarkup()}
+    ${S.premium?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
    :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals, unlimited everything & your complete journal.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Try Premium preview ✦</button></div>`}
    <div style="height:1.4rem"></div>
    <p class="label">Settings</p>
@@ -743,7 +769,7 @@ function onbNext(){onbI++;renderOnb();}
 function finishOnb(){const v=document.getElementById("nameInput").value.trim();S.name=v||"";S.onboarded=true;save();document.getElementById("onb").classList.remove("open");startApp();}
 
 /* ---- starfield ---- */
-function stars(){const c=document.getElementById("stars"),x=c.getContext("2d");function sz(){c.width=innerWidth;c.height=innerHeight;}sz();addEventListener("resize",sz);
+function stars(){if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;const c=document.getElementById("stars"),x=c.getContext("2d");function sz(){c.width=innerWidth;c.height=innerHeight;}sz();addEventListener("resize",sz);
  const cols=['rgba(189,138,71,','rgba(155,130,224,','rgba(227,169,191,'];
  const st=Array.from({length:48},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.7+.5,a:Math.random(),s:Math.random()*.014+.004,c:cols[Math.floor(Math.random()*cols.length)]}));
  (function loop(){x.clearRect(0,0,c.width,c.height);st.forEach(p=>{p.a+=p.s;if(p.a>1||p.a<0)p.s*=-1;x.globalAlpha=Math.abs(p.a)*.55;x.fillStyle=p.c+'1)';x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();});x.globalAlpha=1;requestAnimationFrame(loop);})();}
