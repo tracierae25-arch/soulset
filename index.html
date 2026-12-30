@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#fbf5ef" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -13,7 +13,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-<title>Soulset</title>
+<meta name="robots" content="noindex, nofollow" />
+<title>Soulset • Development Preview</title>
 <style>
 :root{
   --bg:#fbf5ef; --bg2:#f5ecf5; --bg3:#efe3f1;
@@ -256,9 +257,10 @@ small.fine{display:block;color:var(--faint);font-size:.72rem;text-align:center;m
 
 <!-- APP -->
 <div class="app" id="app" style="display:none">
+  <div style="background:#EEE0F3;color:#503450;text-align:center;font-size:.73rem;padding:.3rem">DEVELOPMENT PREVIEW · No payments</div>
   <div class="topbar">
     <div class="brand">Soul<span class="sp">✦</span>set</div>
-    <button class="premchip" id="premChip" onclick="openPaywall()">✦ Go Premium</button>
+    <button class="premchip" id="premChip" onclick="openPaywall()">✦ Preview Premium</button>
   </div>
 
   <div class="scroll" id="scroll">
@@ -285,23 +287,23 @@ small.fine{display:block;color:var(--faint);font-size:.72rem;text-align:center;m
 
 <script>
 /* ============ Soulset: daily gratitude & wellbeing ============ */
-/* ---- CONFIG: pricing + Stripe (edit these in STRIPE-SETUP.md) ---- */
+/* ---- DEVELOPMENT ONLY: payments are simulated, never live ---- */
 const CONFIG = {
   prices: {
     monthly: { amount: "£4.99", per: "per month", id: "monthly",
-      stripeLink: "https://buy.stripe.com/9B6dR98dJ2oEb4laTnao805" },
+      stripeLink: null },
     yearly:  { amount: "£35.99", per: "per year", id: "yearly", sub: "Just £3/mo · save 40%",
-      stripeLink: "https://buy.stripe.com/00w14n3XtaVafkB5z3ao806" },
+      stripeLink: null },
   },
   trialDays: 7,
 };
 
 /* ---- tiny store ---- */
-const KEY="soulset:v1";
-const todayKey=(d=new Date())=>d.toISOString().slice(0,10);
+const KEY="soulset:development:v1";
+const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 let S = load();
 function load(){ try{const s=JSON.parse(localStorage.getItem(KEY))||fresh(); s.settings=s.settings||{affirmation:"Empowering"}; s.settings.reminder=s.settings.reminder||{on:false,time:"20:00"}; return s;}catch(e){return fresh()} }
-function fresh(){ return { name:"", premium:false, created:todayKey(), days:{}, habits:[], visions:[], settings:{affirmation:"Empowering", reminder:{on:false, time:"20:00"}}, lastVisit:"" }; }
+function fresh(){ return { name:"", onboarded:false, premium:false, previewPlan:null, created:todayKey(), days:{}, habits:[], visions:[], settings:{affirmation:"Empowering", reminder:{on:false, time:"20:00"}}, lastVisit:"" }; }
 function save(){ localStorage.setItem(KEY,JSON.stringify(S)); }
 function day(k=todayKey()){ if(!S.days[k]) S.days[k]={gratitude:["","",""],mood:null,reflection:"",affirmDone:false}; return S.days[k]; }
 
@@ -365,7 +367,7 @@ function requirePremium(featureName){
 
 /* ============ RENDER ============ */
 function render(id){({today:rToday,gratitude:rGrat,habits:rHabits,vision:rVision,moon:rMoon,me:rMe}[id])();updatePremChip();}
-function updatePremChip(){const c=document.getElementById("premChip");if(S.premium){c.className="premchip active";c.textContent="✦ Premium";}else{c.className="premchip";c.textContent="✦ Go Premium";}}
+function updatePremChip(){const c=document.getElementById("premChip");if(S.premium){c.className="premchip active";c.textContent="✦ Preview active";}else{c.className="premchip";c.textContent="✦ Preview Premium";}}
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening";}
 
@@ -405,10 +407,10 @@ function saveReflection(){day().reflection=document.getElementById("reflectBox")
 function rGrat(){
   const d=day();
   const history=Object.keys(S.days).filter(k=>k!==todayKey()&&S.days[k].gratitude.some(x=>x&&x.trim())).sort().reverse();
-  const shown=S.premium?history:history.slice(0,3);
+  const shown=history;
   document.getElementById("s-gratitude").innerHTML=`
    <h2 class="sec">Gratitude</h2>
-   <p class="sec-sub">Three things you're grateful for today.</p>
+   <p class="sec-sub">Notice one, two or three things you're grateful for today.</p>
    <div class="card">
      ${[0,1,2].map(i=>`<input style="margin-bottom:.6rem" placeholder="${['One','Two','Three'][i]}…" value="${esc(d.gratitude[i]||'')}" oninput="S.days[todayKey()].gratitude[${i}]=this.value">`).join("")}
      <button class="btn btn-primary btn-block" onclick="saveGratitude()">Save today's gratitude ✦</button>
@@ -417,7 +419,6 @@ function rGrat(){
    <div style="height:1.6rem"></div>
    <p class="label">Your gratitude journal</p>
    ${shown.length?shown.map(k=>`<div class="entry"><div class="d">${fmt(k)}</div>${S.days[k].gratitude.filter(x=>x&&x.trim()).map(g=>`<p>✦ ${esc(g)}</p>`).join("")}</div>`).join(""):'<p class="muted" style="font-size:.9rem">Your saved gratitudes will gather here. ✦</p>'}
-   ${(!S.premium&&history.length>3)?`<div class="lockcard" style="margin-top:1rem"><div class="ic">✦</div><p class="serif" style="font-size:1.2rem;margin:.4rem 0 .2rem">Unlock your full journal</p><p class="muted" style="font-size:.88rem">See every reflection you've ever written.</p><button class="btn btn-primary" style="margin-top:.9rem" onclick="openPaywall('Full gratitude journal')">Go Premium</button></div>`:''}
   `;
 }
 function saveGratitude(){const d=day();for(let i=0;i<3;i++){const el=document.querySelectorAll("#s-gratitude input")[i];d.gratitude[i]=el.value;}save();rGrat();buildNav();toast("Gratitude saved ✦");}
@@ -566,7 +567,7 @@ function vEditText(id){const v=S.visions.find(x=>x.id===id);if(!v)return;
 function vSaveText(id){const v=S.visions.find(x=>x.id===id);if(!v)return;v.text=document.getElementById("vTextIn").value.trim();save();closeSheet();render('vision');}
 function vDelEl(v){if(v.type==='photo'){idbDel(v.id).catch(()=>{});}S.visions=S.visions.filter(x=>x.id!==v.id);if(window.__vsel===v.id)window.__vsel=null;save();render('vision');}
 /* ---- local media store (vision board photos, kept on device) ---- */
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open("soulset-media",1);r.onupgradeneeded=()=>{r.result.createObjectStore("img");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open("soulset-development-media",1);r.onupgradeneeded=()=>{r.result.createObjectStore("img");};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbPut(k,v){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readwrite");t.objectStore("img").put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 async function idbGet(k){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readonly");const rq=t.objectStore("img").get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});}
 async function idbDel(k){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction("img","readwrite");t.objectStore("img").delete(k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
@@ -603,8 +604,8 @@ function rMe(){
      <div class="stat"><b>${totalReflections()}</b><span>Reflections</span></div>
      <div class="stat"><b>${S.visions.length}</b><span>Intentions</span></div>
    </div>
-   ${S.premium?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium member</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Thank you for supporting Soulset.</p></div>`
-   :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals, unlimited everything & your complete journal.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Start 7-day free trial ✦</button></div>`}
+   ${S.premium?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
+   :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals, unlimited everything & your complete journal.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Try Premium preview ✦</button></div>`}
    <div style="height:1.4rem"></div>
    <p class="label">Settings</p>
    <div class="card" style="padding:.4rem 0">
@@ -612,7 +613,7 @@ function rMe(){
      ${row("Daily reminder",`<span style="display:inline-flex;align-items:center;gap:.5rem"><input type="time" value="${S.settings.reminder.time}" onchange="setReminderTime(this.value)" style="width:auto;padding:.3rem .5rem;background:transparent;border:1px solid var(--line);color:var(--gold);font-family:inherit"><button class="link" onclick="toggleReminder()" style="font-size:.85rem">${S.settings.reminder.on?'On ✓':'Turn on'}</button></span>`)}
      ${S.settings.reminder.on?row("","<button class='link' onclick='testReminder()' style='font-size:.8rem'>Send a test reminder now</button>"):""}
      ${row("Export my data",`<button class="link" onclick="exportData()" style="font-size:.85rem">Download</button>`)}
-     ${S.premium?row("Manage subscription",`<button class="link" onclick="manageSub()" style="font-size:.85rem">Stripe portal</button>`):''}
+     ${S.premium?row("Premium preview",`<button class="link" onclick="manageSub()" style="font-size:.85rem">End preview</button>`):''}
      ${row("Restore purchase",`<button class="link" onclick="restore()" style="font-size:.85rem">Restore</button>`)}
    </div>
    <div style="height:1rem"></div>
@@ -623,62 +624,39 @@ function rMe(){
 }
 function row(l,r){return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;border-bottom:1px solid var(--line)"><span style="font-size:.92rem">${l}</span>${r}</div>`;}
 
-/* ---- paywall ---- */
+/* ---- development paywall: no Stripe redirects or real transactions ---- */
+let previewPlan="yearly";
 function openPaywall(feature){
   const m=CONFIG.prices.monthly,y=CONFIG.prices.yearly;
   openSheet(`
-   <button class="x" onclick="closeSheet()">✕</button><div class="grab"></div>
-   <p class="center" style="font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)">Soulset Premium</p>
+   <button class="x" aria-label="Close" onclick="closeSheet()">✕</button><div class="grab"></div>
+   <p class="center" style="font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)">Development preview</p>
    <h2 class="sec center" style="font-size:1.9rem">${feature?esc(feature)+' is Premium':'Unlock your full ritual'}</h2>
-   <p class="sec-sub center">${CONFIG.trialDays} days free, then choose your plan. Cancel anytime.</p>
+   <p class="sec-sub center">Try all Premium features safely. No payment details, charges or trial subscription.</p>
    <div style="margin:.4rem 0 1.2rem">
-     ${["Unlimited gratitude journal & history","Full vision board across 6 life areas","Daily moon rituals & lunar guidance","Unlimited daily rituals & habit streaks","Every affirmation style & theme","Your data, backed up and yours forever"].map(f=>`<div class="feat"><span class="t">✦</span><span>${f}</span></div>`).join("")}
+     ${["Full vision board across 6 life areas","Daily moon rituals & lunar guidance","Unlimited daily rituals"].map(f=>`<div class="feat"><span class="t">✦</span><span>${f}</span></div>`).join("")}
    </div>
-   <div class="plan best" onclick="checkout('yearly')"><span class="ribbon">Save 40%</span><div><div class="pname">Yearly</div><div class="pmeta">${y.sub}</div></div><div class="price">${y.amount}<span class="per">${y.per}</span></div></div>
-   <div class="plan" onclick="checkout('monthly')"><div><div class="pname">Monthly</div><div class="pmeta">Flexible, cancel anytime</div></div><div class="price">${m.amount}<span class="per">${m.per}</span></div></div>
-   <button class="btn btn-primary btn-block" style="margin-top:.4rem" onclick="checkout('yearly')">Start ${CONFIG.trialDays}-day free trial ✦</button>
-   <p class="center muted" style="font-size:.78rem;margin:.7rem 0 0">✦ No charge today &nbsp;·&nbsp; Cancel in one tap &nbsp;·&nbsp; Reminder before trial ends</p>
-   <small class="fine">7 days free, then ${y.amount}/year unless cancelled. Cancel anytime in Settings.<br>By continuing you agree to our <span class="link" onclick="legal('terms')">Terms</span> & <span class="link" onclick="legal('privacy')">Privacy</span>.</small>
+   <fieldset style="border:0;padding:0;margin:0"><legend class="label">Preview a plan</legend>
+    <label class="plan best" style="cursor:pointer"><input style="width:auto" type="radio" name="previewPlan" value="yearly" ${previewPlan==='yearly'?'checked':''} onchange="previewPlan=this.value"><span class="ribbon">Save 40%</span><div><div class="pname">Yearly</div><div class="pmeta">${y.sub}</div></div><div class="price">${y.amount}<span class="per">${y.per}</span></div></label>
+    <label class="plan" style="cursor:pointer"><input style="width:auto" type="radio" name="previewPlan" value="monthly" ${previewPlan==='monthly'?'checked':''} onchange="previewPlan=this.value"><div><div class="pname">Monthly</div><div class="pmeta">Flexible monthly plan</div></div><div class="price">${m.amount}<span class="per">${m.per}</span></div></label>
+   </fieldset>
+   <button class="btn btn-primary btn-block" style="margin-top:.4rem" onclick="demoUnlock()">Unlock test preview ✦</button>
+   <small class="fine">Illustrative pricing only. Billing is disabled in this development build. Reflections are stored on this device.</small>
   `);
 }
-function checkout(planId){
-  const plan = planId==='yearly'?CONFIG.prices.yearly:CONFIG.prices.monthly;
-  if(plan.stripeLink){
-    // remember intent so success-return can unlock
-    localStorage.setItem("soulset:pending",planId);
-    const url=plan.stripeLink + (plan.stripeLink.includes('?')?'&':'?') + "client_reference_id=" + encodeURIComponent(S.name||"soul");
-    window.location.href=url;
-  } else {
-    // Stripe not connected yet: demo unlock so the experience is testable
-    closeSheet();
-    openSheet(`<div class="grab"></div><h2 class="sec center">Almost there ✦</h2>
-      <p class="sec-sub center" style="max-width:340px;margin:0 auto 1rem">Payments aren't connected yet. Follow <b>STRIPE-SETUP.md</b> to plug in your Stripe (5 mins) and this button will take real subscriptions.</p>
-      <button class="btn btn-primary btn-block" onclick="demoUnlock()">Preview Premium (test) ✦</button>
-      <button class="btn btn-ghost btn-block" style="margin-top:.6rem" onclick="closeSheet()">Not now</button>`);
-  }
-}
-function demoUnlock(){S.premium=true;save();closeSheet();updatePremChip();render(current);toast("Premium unlocked (test mode) ✦");}
-function manageSub(){toast("Add your Stripe customer portal link in setup.");}
-function restore(){toast("Checking… connect Stripe to enable restore.");}
+function demoUnlock(){S.premium=true;S.previewPlan=previewPlan;save();closeSheet();updatePremChip();render(current);toast("Test preview unlocked ✦ No charge");}
+function manageSub(){S.premium=false;S.previewPlan=null;save();render(current);toast("Test preview ended. No subscription existed.");}
+function restore(){toast("Purchase restoration requires the future Stripe integration. No payments are enabled.");}
 function legal(x){window.open(x==='terms'?'terms.html':'privacy.html','_blank');}
 
-/* handle Stripe success return: ...?premium=success */
-function handleReturn(){
-  const p=new URLSearchParams(location.search);
-  if(p.get("premium")==="success" || p.get("checkout")==="success"){
-    S.premium=true;save();
-    history.replaceState({},"",location.pathname);
-    setTimeout(()=>{toast("Welcome to Premium ✦");},400);
-  }
-}
-
 /* ---- data / reset ---- */
-function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="soulset-backup.json";a.click();toast("Backup downloaded ✦");}
+function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="soulset-development-backup.json";a.click();toast("Backup downloaded ✦");}
 function resetAll(){openSheet(`<div class="grab"></div><h2 class="sec center">Sign out & reset?</h2><p class="sec-sub center">This clears your entries on this device. Export a backup first if you'd like to keep them.</p><button class="btn btn-ghost btn-block" onclick="exportData()">Download backup</button><button class="btn btn-block" style="margin-top:.6rem;background:rgba(200,60,100,.12);color:#c23b67" onclick="localStorage.removeItem(KEY);location.reload()">Yes, reset everything</button><button class="btn btn-ghost btn-block" style="margin-top:.6rem" onclick="closeSheet()">Cancel</button>`);}
 
 /* ---- daily reminders (local notifications) ---- */
 const REMINDER_MSGS=["Your daily ritual awaits ✦","A moment of gratitude? 🌙","Pause, breathe, give thanks ✦","Time to tend your inner garden 🌿","What are you grateful for today? ✦","Keep your streak glowing ✦","A mindful minute, just for you 🌙"];
 async function toggleReminder(){
+  toast("Reminders are disabled in this development preview.");return;
   const r=S.settings.reminder;
   if(!r.on){
     if(!('Notification' in window)){toast('Notifications aren\'t supported on this device');return;}
@@ -687,7 +665,7 @@ async function toggleReminder(){
     r.on=true;save();render('me');scheduleReminder();toast('Daily reminder set ✦');
   } else { r.on=false;save();render('me');clearReminder();toast('Reminder turned off'); }
 }
-function setReminderTime(t){S.settings.reminder.time=t;save();if(S.settings.reminder.on){scheduleReminder();toast('Reminder time updated ✦');}}
+function setReminderTime(t){S.settings.reminder.time=t;save();if(S.settings.reminder.on){toast('Reminder scheduling is disabled in preview.');}}
 async function clearReminder(){ if(!('serviceWorker' in navigator))return; try{const reg=await navigator.serviceWorker.ready;const ex=await reg.getNotifications({tag:'soulset-daily',includeTriggered:true});ex.forEach(n=>n.close());}catch(e){} }
 async function scheduleReminder(){
   if(!S.settings.reminder.on||!('serviceWorker' in navigator))return;
@@ -733,14 +711,14 @@ function renderOnb(){
     document.getElementById("onbBody").innerHTML=`${dots}<p class="label center">Last thing</p><p class="big center serif">What may we<br>call you?</p>
      <input id="nameInput" placeholder="Your name" style="margin-top:1.4rem;text-align:center;font-size:1.15rem" />
      <button class="btn btn-primary btn-block" style="margin-top:1.2rem" onclick="finishOnb()">Enter Soulset ✦</button>
-     <small class="fine">Your reflections stay private on your device.</small>`;
+     <small class="fine">Development preview. Your entries are stored separately on this device. Name is optional.</small>`;
     setTimeout(()=>document.getElementById("nameInput").focus(),250);
   } else {
     document.getElementById("onbBody").innerHTML=`<p class="big center serif">${s.big}</p><p class="subtle center" style="font-size:1.05rem;max-width:320px;margin:.6rem auto 0">${s.sub}</p>${dots}<button class="btn btn-primary btn-block" onclick="ONB[${onbI}].act()">${s.cta} ✦</button>`;
   }
 }
 function onbNext(){onbI++;renderOnb();}
-function finishOnb(){const v=document.getElementById("nameInput").value.trim();S.name=v||"";save();document.getElementById("onb").classList.remove("open");startApp();}
+function finishOnb(){const v=document.getElementById("nameInput").value.trim();S.name=v||"";S.onboarded=true;save();document.getElementById("onb").classList.remove("open");startApp();}
 
 /* ---- starfield ---- */
 function stars(){const c=document.getElementById("stars"),x=c.getContext("2d");function sz(){c.width=innerWidth;c.height=innerHeight;}sz();addEventListener("resize",sz);
@@ -751,12 +729,11 @@ function stars(){const c=document.getElementById("stars"),x=c.getContext("2d");f
 /* ---- boot ---- */
 function startApp(){document.getElementById("app").style.display="flex";buildNav();go("today");S.lastVisit=todayKey();save();}
 function boot(){
-  stars();handleReturn();
-  if(!S.name && !localStorage.getItem(KEY)){showOnb();}
-  else if(!S.name){ showOnb(); }
+  stars();
+  if(!S.onboarded){showOnb();}
   else { startApp(); }
-  if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
-  if(S.settings.reminder&&S.settings.reminder.on)setTimeout(scheduleReminder,1500);
+  // No service worker registration for this isolated preview.
+  // Reminder scheduling is disabled in this isolated preview.
 }
 boot();
 </script>
