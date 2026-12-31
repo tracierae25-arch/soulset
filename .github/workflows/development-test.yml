@@ -1,0 +1,30 @@
+name: Soulset development tests (no deploy)
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soulset-development-tests
+  cancel-in-progress: true
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Code regression tests
+        run: node --test tests/*.test.cjs
+      - name: Install pinned browser test runner
+        run: npm install --no-save --ignore-scripts --no-package-lock playwright@1.62.1
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Browser smoke checks (all billing and account requests mocked)
+        run: node tests/browser-smoke.cjs
