@@ -45,3 +45,17 @@ test('checkout rejects unexpected destinations; accepts HTTPS Stripe sandbox che
  h.run('billingRequest=async()=>({url:"https://checkout.stripe.com/c/pay/cs_test_dummy"})');
  await h.run('billingAction("checkout","yearly")');assert.equal(h.navigations.length,1);
 });
+
+
+test('checkout rejects live sessions, wrong action hosts, credentials and stale account redirects',async()=>{
+ const h=harness();h.run('billingUser={id:"synthetic"}');
+ for(const url of ["https://checkout.stripe.com/c/pay/cs_live_dummy","https://billing.stripe.com/p/session/test_dummy","https://user@checkout.stripe.com/c/pay/cs_test_dummy","https://checkout.stripe.com:8443/c/pay/cs_test_dummy"]){
+  h.context.testUrl=url;h.run('billingRequest=async()=>({url:testUrl})');
+  await h.run('billingAction("checkout","yearly")');
+ }
+ assert.equal(h.navigations.length,0);
+ h.run('billingRequest=()=>new Promise(r=>{globalThis.finish=r})');
+ const pending=h.run('billingAction("checkout","yearly")');await h.run('signOutBilling()');
+ h.run('finish({url:"https://checkout.stripe.com/c/pay/cs_test_dummy"})');await pending;
+ assert.equal(h.navigations.length,0);
+});

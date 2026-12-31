@@ -745,8 +745,11 @@ function sandboxPaywall(feature){
  openSheet('<button class="x" aria-label="Close" onclick="closeSheet()">✕</button><div class="grab"></div><h2 class="sec center">'+(feature?esc(feature):"Test Premium membership")+'</h2><p class="muted center">Stripe sandbox only. Never enter a real card. No real charges.</p><p>Vision board, moon rituals and unlimited habits.</p><p>£4.99/month or £35.99/year. A seven-day trial is available for eligible first-time subscribers.</p>'+(membership.hasOpen||hasPremium()?'<p>Manage your existing test membership.</p>':'<button class="btn btn-primary btn-block" onclick="billingAction(\'checkout\',\'monthly\')">Test monthly checkout</button><button class="btn btn-ghost btn-block" onclick="billingAction(\'checkout\',\'yearly\')">Test annual checkout</button>')+'<button class="btn btn-ghost btn-block" onclick="billingAction(\'portal\')">Manage test subscription</button><button class="link" onclick="refreshMembership(true)">Refresh access</button><p id="billingMessage" role="status" class="muted"></p>');
 }
 async function billingAction(action,plan){
- if(billingBusy)return;billingBusy=true;const msg=document.getElementById("billingMessage");
- try{if(msg)msg.textContent="Connecting to Stripe sandbox…";const result=await billingRequest(action,plan);const u=new URL(result.url);if(u.protocol!=="https:"||!["checkout.stripe.com","billing.stripe.com"].includes(u.hostname))throw Error("Unexpected payment link.");location.assign(u.href);}
+ if(billingBusy||!billingUser)return;billingBusy=true;const msg=document.getElementById("billingMessage"),requestUser=billingUser;
+ try{if(msg)msg.textContent="Connecting to Stripe sandbox…";const result=await billingRequest(action,plan);if(billingUser!==requestUser)throw Error("Account changed. Please try again.");const u=new URL(result.url);
+  const checkout=action==="checkout"&&u.hostname==="checkout.stripe.com"&&/^\/(?:c\/)?pay\/cs_test_[A-Za-z0-9_]+$/.test(u.pathname);
+  const portal=action==="portal"&&u.hostname==="billing.stripe.com";
+  if(u.protocol!=="https:"||u.username||u.password||u.port||!(checkout||portal))throw Error("Unexpected sandbox payment link.");location.assign(u.href);}
  catch(e){if(msg)msg.textContent=e.message||"Test billing unavailable.";else toast("Test billing unavailable.");}
  finally{billingBusy=false;}
 }
@@ -864,3 +867,4 @@ boot();
 </script>
 </body>
 </html>
+
