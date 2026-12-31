@@ -246,7 +246,7 @@ small.fine{display:block;color:var(--faint);font-size:.72rem;text-align:center;m
     <li><span class="ic">✦</span> Daily affirmations &amp; reflection</li>
     <li><span class="ic">♡</span> Gratitude journal &amp; mood tracking</li>
     <li><span class="ic">☾</span> Moon cycles &amp; a vision board</li>
-    <li><span class="ic">◷</span> Gentle daily reminders</li>
+    <li><span class="ic">◷</span> Optional daily calendar reminder</li>
   </ul>
   <div class="dh-install"><b>Use it like an app:</b> open soulsetapp.co.uk on your phone, tap Share, then <b>Add to Home Screen</b>.</div>
 </aside>
@@ -258,7 +258,7 @@ small.fine{display:block;color:var(--faint);font-size:.72rem;text-align:center;m
 
 <!-- APP -->
 <div class="app" id="app" style="display:none">
-  <div style="background:#EEE0F3;color:#503450;text-align:center;font-size:.73rem;padding:.3rem">DEVELOPMENT PREVIEW · No payments</div>
+  <div style="background:#EEE0F3;color:#503450;text-align:center;font-size:.73rem;padding:.3rem">DEVELOPMENT PREVIEW · No real payments</div>
   <div class="topbar">
     <div class="brand">Soul<span class="sp">✦</span>set</div>
     <button class="premchip" id="premChip" onclick="openPaywall()">✦ Preview Premium</button>
@@ -313,11 +313,11 @@ function day(k=todayKey()){ if(!S.days[k]) S.days[k]={gratitude:["","",""],mood:
 
 /* ---- content ---- */
 const AFFIRMATIONS = {
- Empowering:["I am the architect of my own peace.","Everything I need is already within me.","I rise to meet this day with calm and courage.","I am worthy of the good that flows to me.","My presence is a gift to the world.","I trust the unfolding of my life.","I am grounded, grateful and whole.","Abundance is my natural state.","I release what I cannot control.","I am becoming who I am meant to be."],
- Gentle:["It's okay to move slowly today.","I am allowed to rest and still be enough.","I meet myself with kindness.","Small steps are still steps forward.","I breathe in calm, I breathe out tension.","I am safe in this moment.","My feelings are welcome here.","I give myself permission to simply be.","Softness is a kind of strength.","I am gentle with my becoming."],
- Manifesting:["I am a magnet for beautiful opportunities.","What I seek is seeking me.","I align with the life I'm calling in.","The universe conspires in my favour.","I am ready to receive.","My dreams are on their way to me.","I act as if it is already mine.","Money and joy flow to me with ease.","I attract people who lift me higher.","I am co-creating my reality, today."]
+ Empowering:["I am the architect of my own peace.","Everything I need is already within me.","I rise to meet this day with calm and courage.","I am worthy of the good that flows to me.","My presence is a gift to the world.","I trust the unfolding of my life.","I am grounded, grateful and whole.","Abundance is my natural state.","I release what I cannot control.","I am becoming who I am meant to be.","I can make room for what matters.","I can choose one manageable next step.","My boundaries help me care for myself.","I can begin again whenever I need to.","I can ask for help without apologising.","I am learning at my own pace.","Progress can be quiet and still count.","My worth is not measured by my productivity.","I can meet uncertainty one step at a time.","I can notice what I have already achieved."],
+ Gentle:["It's okay to move slowly today.","I am allowed to rest and still be enough.","I meet myself with kindness.","Small steps are still steps forward.","I breathe in calm, I breathe out tension.","I am safe in this moment.","My feelings are welcome here.","I give myself permission to simply be.","Softness is a kind of strength.","I am gentle with my becoming.","I do not need to solve everything today.","I can pause without falling behind.","I deserve kindness on difficult days too.","I can let today be imperfect.","I can make space for a feeling without judging it.","I can choose rest when I need it.","I can notice a small comfort.","I am allowed to change my mind.","One breath, one moment, one step.","I can be on my own side."],
+ Manifesting:["I am a magnet for beautiful opportunities.","What I seek is seeking me.","I align with the life I'm calling in.","The universe conspires in my favour.","I am ready to receive.","My dreams are on their way to me.","I act as if it is already mine.","Money and joy flow to me with ease.","I attract people who lift me higher.","I am co-creating my reality, today.","I can imagine possibilities and take practical steps.","I make space for meaningful opportunities.","I can choose actions that reflect my values.","I do not need certainty to begin.","I can be hopeful and realistic at the same time.","My goals can evolve as I grow.","I notice opportunities to learn.","I can plan for a future that feels meaningful.","One small action can bring me closer to a goal.","I celebrate the effort I put into my intentions."]
 };
-const PROMPTS=["What is one small thing that went right today?","Who or what made you feel supported recently?","Describe a moment today you'd like to remember.","What is your body grateful for right now?","What strength helped you through today?","What beauty did you notice today?","What are you looking forward to tomorrow?","Where did you feel peace today, even briefly?","What did you learn about yourself this week?","What would you thank your past self for?"];
+const PROMPTS=["What is one small thing that went right today?","Who or what made you feel supported recently?","Describe a moment today you'd like to remember.","What is your body grateful for right now?","What strength helped you through today?","What beauty did you notice today?","What are you looking forward to tomorrow?","Where did you feel peace today, even briefly?","What did you learn about yourself this week?","What would you thank your past self for?","What felt easier than expected today?","What is one thing you can set down for tonight?","Which small choice supported your wellbeing?","What made you smile, even for a moment?","What did you do today that took courage?","What would a kinder version of your inner voice say?","What is something you would like to make time for?","What is a boundary that would help you this week?","What part of your day would you repeat?","What is one thing you can ask for help with?","What is a tiny next step towards an intention?","What gave you a sense of comfort today?","What did you notice about your energy?","Which everyday moment felt meaningful?","What are you proud of trying, regardless of the outcome?","What could you simplify tomorrow?","What is a memory that makes you feel connected?","What did you learn from something unexpected?","What would make tomorrow a little gentler?","What is one thing you appreciate about yourself?","What would you like to carry into next week?"];
 const VISION_CATS=["Life","Career","Wellbeing","Love","Abundance","Growth"];
 const MOON_RITUALS={
  "New Moon":{e:"Intention & beginnings",t:"Plant a seed. Write one intention you're calling in and speak it aloud. The dark sky holds space for new starts."},
@@ -338,7 +338,7 @@ function moonPhase(date=new Date()){
   return {name:names[idx],pct:Math.round(phase*100)};
 }
 const pickDaily=arr=>arr[(new Date().getFullYear()*1000+dayOfYear())%arr.length];
-function dayOfYear(){const n=new Date();return Math.floor((n-new Date(n.getFullYear(),0,0))/864e5);}
+function dayOfYear(){const n=new Date();return Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,0))/864e5);}
 
 /* ---- streak ---- */
 function activeOn(k){const d=S.days[k];if(!d)return false;return (d.gratitude&&d.gratitude.some(x=>x&&x.trim()))||d.mood!=null||(d.reflection&&d.reflection.trim())||d.affirmDone;}
@@ -358,7 +358,7 @@ const SCREENS=[
 let current="today";
 function buildNav(){
   document.getElementById("nav").innerHTML=SCREENS.map(s=>
-   `<button class="navb${s.id===current?' active':''}" onclick="go('${s.id}')"><svg viewBox="0 0 24 24">${s.icon}</svg>${s.label}</button>`).join("");
+   `<button class="navb${s.id===current?' active':''}" aria-current="${s.id===current?'page':'false'}" onclick="go('${s.id}')"><svg aria-hidden="true" viewBox="0 0 24 24">${s.icon}</svg>${s.label}</button>`).join("");
 }
 function go(id){current=id;document.querySelectorAll(".screen").forEach(e=>e.classList.remove("active"));
   document.getElementById("s-"+id).classList.add("active");document.getElementById("scroll").scrollTop=0;buildNav();render(id);}
@@ -371,7 +371,7 @@ function requirePremium(featureName){
 
 /* ============ RENDER ============ */
 function render(id){({today:rToday,gratitude:rGrat,habits:rHabits,vision:rVision,moon:rMoon,me:rMe}[id])();updatePremChip();}
-function updatePremChip(){const c=document.getElementById("premChip");if(hasPremium()){c.className="premchip active";c.textContent=SANDBOX_BILLING?"✦ Test Premium":"✦ Preview active";}else{c.className="premchip";c.textContent=SANDBOX_BILLING?"✦ Test Premium":"✦ Preview Premium";}}
+function updatePremChip(){const c=document.getElementById("premChip");if(hasPremium()){c.className="premchip active";c.textContent=SANDBOX_BILLING?"✦ Test Premium":"✦ Preview active";}else{c.className="premchip";c.textContent=SANDBOX_BILLING?"✦ Explore Premium":"✦ Preview Premium";}}
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening";}
 
@@ -620,6 +620,26 @@ function rMoon(){
    <p class="serif" style="font-size:1.2rem;line-height:1.45;margin:.2rem 0">${r.t}</p></div>`;
 }
 
+function monthReview(now=new Date()){
+ const summary={days:0,checkins:0,gratitudes:0,reflections:0,affirmations:0,habits:0};
+ for(let i=0;i<30;i++){
+   const date=new Date(now);date.setDate(date.getDate()-i);const k=todayKey(date),d=S.days[k];
+   const completed=S.habits.filter(h=>Boolean(h.log?.[k])).length;
+   summary.habits+=completed;
+   if(activeOn(k)||completed)summary.days++;
+   if(!d)continue;
+   if(Number.isInteger(d.mood)&&d.mood>=0&&d.mood<5)summary.checkins++;
+   summary.gratitudes+=(d.gratitude||[]).filter(g=>typeof g==="string"&&g.trim()).length;
+   if(typeof d.reflection==="string"&&d.reflection.trim())summary.reflections++;
+   if(d.affirmDone)summary.affirmations++;
+ }
+ return summary;
+}
+function monthReviewMarkup(){
+ const m=monthReview();
+ return `<div class="card" style="margin-bottom:1rem"><h2 class="sec" style="margin:0">Your last 30 days</h2><p class="muted" style="font-size:.85rem">${m.days} day${m.days===1?'':'s'} with a recorded ritual or habit. There is no target to meet.</p>
+ <div class="ritual-list">${[[m.checkins,"Mood check-ins"],[m.gratitudes,"Gratitudes"],[m.reflections,"Reflections"],[m.affirmations,"Affirmations"],[m.habits,"Habits completed"]].map(([n,label])=>`<span><b>${n}</b> ${label}</span>`).join("")}</div></div>`;
+}
 function rMe(){
   document.getElementById("s-me").innerHTML=`
    <h2 class="sec">${esc(S.name)||"You"} ✦</h2>
@@ -633,14 +653,15 @@ function rMe(){
      <div class="stat"><b>${S.visions.length}</b><span>Intentions</span></div>
    </div>
    ${moodWeekMarkup()}
+   ${monthReviewMarkup()}
     ${SANDBOX_BILLING?billingCard():hasPremium()?`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(233,201,135,.16),rgba(255,255,255,.03))"><b class="sp serif" style="font-size:1.2rem">✦ Premium preview</b><p class="muted" style="font-size:.85rem;margin:.3rem 0 0">Test access only. No subscription or payment has been created.</p></div>`
    :`<div class="card center" style="margin-top:.4rem;background:linear-gradient(135deg,rgba(157,139,224,.18),rgba(230,166,199,.1))"><p class="serif" style="font-size:1.25rem;margin:.1rem 0">Unlock the full ritual</p><p class="muted" style="font-size:.85rem;margin:.2rem 0 .8rem">Vision board, moon rituals and unlimited daily habits.</p><button class="btn btn-primary btn-block" onclick="openPaywall()">Try Premium preview ✦</button></div>`}
    <div style="height:1.4rem"></div>
    <p class="label">Settings</p>
    <div class="card" style="padding:.4rem 0">
      ${row("Affirmation style",`<select id="affSel" onchange="S.settings.affirmation=this.value;save();toast('Updated ✦')" style="background:transparent;border:none;color:var(--gold);font-family:inherit;font-size:.92rem">${["Empowering","Gentle","Manifesting"].map(o=>`<option ${S.settings.affirmation===o?'selected':''}>${o}</option>`).join("")}</select>`)}
-     ${row("Daily reminder",`<span style="display:inline-flex;align-items:center;gap:.5rem"><input type="time" value="${S.settings.reminder.time}" onchange="setReminderTime(this.value)" style="width:auto;padding:.3rem .5rem;background:transparent;border:1px solid var(--line);color:var(--gold);font-family:inherit"><button class="link" onclick="toggleReminder()" style="font-size:.85rem">${S.settings.reminder.on?'On ✓':'Turn on'}</button></span>`)}
-     ${S.settings.reminder.on?row("","<button class='link' onclick='testReminder()' style='font-size:.8rem'>Send a test reminder now</button>"):""}
+     ${row("Daily reminder",`<input aria-label="Daily reminder time" type="time" value="${esc(S.settings.reminder.time)}" onchange="setReminderTime(this.value)" style="width:auto;padding:.3rem .5rem;background:transparent;border:1px solid var(--line);color:var(--ink);font-family:inherit">`)}
+     <div style="padding:.65rem 1.1rem 1rem"><button class="btn btn-ghost btn-block" onclick="downloadCalendarReminder()">Add to my calendar</button><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Download and import a daily calendar event. Your calendar handles the alert, even when Soulset is closed. Remove or edit the event in your calendar to change it; this app does not send push notifications.</p></div>
      ${row("Export my data",`<button class="link" onclick="exportData()" style="font-size:.85rem">Download</button>`)}
      ${SANDBOX_BILLING?"":hasPremium()?row("Premium preview",`<button class="link" onclick="manageSub()" style="font-size:.85rem">End preview</button>`):''}
      ${row("Restore purchase",`<button class="link" onclick="restore()" style="font-size:.85rem">Restore</button>`)}
@@ -780,37 +801,26 @@ async function resetPreviewData(){
 }
 function resetAll(){openSheet(`<div class="grab"></div><h2 class="sec center">Reset this preview?</h2><p class="sec-sub center">This clears your preview entries and photos on this device. Export a backup first if you'd like to keep them.</p><button class="btn btn-ghost btn-block" onclick="exportData()">Download backup</button><button class="btn btn-block" style="margin-top:.6rem;background:rgba(200,60,100,.12);color:#c23b67" onclick="resetPreviewData()">Yes, reset everything</button><button class="btn btn-ghost btn-block" style="margin-top:.6rem" onclick="closeSheet()">Cancel</button>`);}
 
-/* ---- daily reminders (local notifications) ---- */
-const REMINDER_MSGS=["Your daily ritual awaits ✦","A moment of gratitude? 🌙","Pause, breathe, give thanks ✦","Time to tend your inner garden 🌿","What are you grateful for today? ✦","Keep your streak glowing ✦","A mindful minute, just for you 🌙"];
-async function toggleReminder(){
-  toast("Reminders are disabled in this development preview.");return;
-  const r=S.settings.reminder;
-  if(!r.on){
-    if(!('Notification' in window)){toast('Notifications aren\'t supported on this device');return;}
-    let perm=Notification.permission; if(perm!=='granted')perm=await Notification.requestPermission();
-    if(perm!=='granted'){toast('Allow notifications to enable reminders');return;}
-    r.on=true;save();render('me');scheduleReminder();toast('Daily reminder set ✦');
-  } else { r.on=false;save();render('me');clearReminder();toast('Reminder turned off'); }
+/* ---- daily reminders: opt-in local calendar export, not push notifications ---- */
+function validReminderTime(t){return typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);}
+function setReminderTime(t){if(!validReminderTime(t))return;S.settings.reminder.time=t;save();}
+function calendarReminder(t,now=new Date()){
+ if(!validReminderTime(t))throw Error("Choose a valid time.");
+ const [h,m]=t.split(":").map(Number),next=new Date(now);
+ next.setHours(h,m,0,0);if(next<=now)next.setDate(next.getDate()+1);
+ const pad=n=>String(n).padStart(2,"0");
+ const start=todayKey(next).replaceAll("-","")+"T"+pad(h)+pad(m)+"00";
+ const stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+ return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Soulset//Daily ritual//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:soulset-daily-"+stamp+"@soulsetapp.co.uk","DTSTAMP:"+stamp,"DTSTART:"+start,"DURATION:PT5M","RRULE:FREQ=DAILY","SUMMARY:My five-minute Soulset ritual","DESCRIPTION:Take a quiet moment for yourself.","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Time for a mindful moment","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
 }
-function setReminderTime(t){S.settings.reminder.time=t;save();if(S.settings.reminder.on){toast('Reminder scheduling is disabled in preview.');}}
-async function clearReminder(){ if(!('serviceWorker' in navigator))return; try{const reg=await navigator.serviceWorker.ready;const ex=await reg.getNotifications({tag:'soulset-daily',includeTriggered:true});ex.forEach(n=>n.close());}catch(e){} }
-async function scheduleReminder(){
-  if(!S.settings.reminder.on||!('serviceWorker' in navigator))return;
-  try{
-    const reg=await navigator.serviceWorker.ready; await clearReminder();
-    const [h,m]=S.settings.reminder.time.split(':').map(Number);
-    const next=new Date(); next.setHours(h,m,0,0); if(next<=new Date())next.setDate(next.getDate()+1);
-    const msg=REMINDER_MSGS[next.getDate()%REMINDER_MSGS.length];
-    if('TimestampTrigger' in window){
-      await reg.showNotification('Soulset ✦',{body:msg,tag:'soulset-daily',icon:'icon-192.png',badge:'icon-192.png',showTrigger:new TimestampTrigger(next.getTime()),data:{url:'./'}});
-    }
-  }catch(e){/* trigger API not supported: reminder still re-arms each visit */}
-}
-async function testReminder(){
-  if(!('Notification' in window)){toast('Notifications aren\'t supported here');return;}
-  let perm=Notification.permission; if(perm!=='granted')perm=await Notification.requestPermission();
-  if(perm!=='granted'){toast('Allow notifications first');return;}
-  try{ if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.ready;reg.showNotification('Soulset ✦',{body:'Your daily nudge: take a mindful moment. 🌙',icon:'icon-192.png',badge:'icon-192.png',data:{url:'./'}});} else {new Notification('Soulset ✦',{body:'Your daily nudge.'});} toast('Sent ✦ check your notifications'); }catch(e){toast('Could not show notification here');}
+function downloadCalendarReminder(){
+ try{
+   const file=calendarReminder(S.settings.reminder.time);
+   const url=URL.createObjectURL(new Blob([file],{type:"text/calendar;charset=utf-8"}));
+   const a=document.createElement("a");a.href=url;a.download="soulset-daily-reminder.ics";document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   toast("Open the calendar file to add your reminder.");
+ }catch(e){toast("Could not create your calendar reminder. Please try again.");}
 }
 
 /* ---- sheet/toast ---- */
