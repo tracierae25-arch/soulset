@@ -303,7 +303,7 @@ const CONFIG = {
 const SANDBOX_BILLING=typeof location!=="undefined"&&location.origin==="http://localhost:8000";
 const KEY=SANDBOX_BILLING?"soulset:billing-test:v1":"soulset:development:v1";
 let membership={premium:false,status:"none"}, billingUser=null, billingClient=null, billingGeneration=0, billingBusy=false, recoveryMode=false;
-function hasPremium(){return SANDBOX_BILLING?membership.premium===true:S.premium===true;}
+function hasPremium(){return SANDBOX_BILLING?membership.premium===true&&(membership.accessEndsAt==null||(Number.isFinite(membership.accessEndsAt)&&membership.accessEndsAt>Date.now()/1000)):S.premium===true;}
 const todayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 let S = load();
 function load(){ try{const s=JSON.parse(localStorage.getItem(KEY))||fresh(); s.settings=s.settings||{affirmation:"Empowering"}; s.settings.reminder=s.settings.reminder||{on:false,time:"20:00"}; return s;}catch(e){return fresh()} }
