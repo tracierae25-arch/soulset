@@ -66,10 +66,10 @@ test('invoice failure and cancellation reconcile state; full refund flags review
 test('server membership refresh grants only unexpired trials and paid active invoices, rejects failed/refunded/cancelled states',async()=>{
  const c=vm.createContext({Date,URL,Response,console});
  vm.runInContext(source('_shared/billing.ts'),c);
- const run=async(status,{paid=true,risk=false,trialEnd=Date.now()/1000+1000,cancelAt=null}={})=>{
+ const run=async(status,{paid=true,risk=false,trialEnd=Date.now()/1000+1000,cancelAt=null,invoiceMode=false,invoiceCustomer="fake",mapping=true,accountCustomer="fake"}={})=>{
   c.sub={status,cancel_at:cancelAt,trial_end:trialEnd,latest_invoice:'fake-invoice',livemode:false,items:{data:[{price:{id:ids.yearly}}]}};
-  c.risk=risk;c.paid=paid;
-  return vm.runInContext(`accountBy=async()=>({risk_review:risk});patchAccount=async()=>{};refresh({subscriptions:{list:async function*(){yield sub;}},invoices:{retrieve:async()=>({status:paid?"paid":"open"})}},{user_id:"fake",stripe_customer_id:"fake",risk_review:false})`,c);
+  c.risk=risk;c.paid=paid;c.invoiceMode=invoiceMode;c.invoiceCustomer=invoiceCustomer;c.mapping=mapping;c.accountCustomer=accountCustomer;
+  return vm.runInContext(`accountBy=async()=>mapping?({risk_review:risk,stripe_customer_id:accountCustomer}):null;patchAccount=async()=>{};refresh({subscriptions:{list:async function*(){yield sub;}},invoices:{retrieve:async()=>({status:paid?"paid":"open",livemode:invoiceMode,customer:invoiceCustomer})}},{user_id:"fake",stripe_customer_id:"fake",risk_review:false})`,c);
  };
  assert.equal((await run('active')).premium,true);
  assert.equal((await run('active',{paid:false})).premium,false);
@@ -81,4 +81,6 @@ test('server membership refresh grants only unexpired trials and paid active inv
  const scheduled=await run('active',{cancelAt:end});assert.equal(scheduled.premium,true);assert.equal(scheduled.accessEndsAt,end);
  assert.equal((await run('active',{cancelAt:end-172800})).premium,false);
  assert.equal((await run('active')).accessEndsAt,null);
+ for(const variant of [{invoiceMode:true},{invoiceCustomer:'other'},{mapping:false},{accountCustomer:'other'}])await assert.rejects(run('active',variant),/mismatch|mapping changed/);
+
 });
