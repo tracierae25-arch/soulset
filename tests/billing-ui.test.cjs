@@ -75,3 +75,10 @@ test('scheduled cancellation displays the end date for verified Premium only',()
  const h=harness();h.run('membership={premium:true,status:"active",accessEndsAt:Date.now()/1000+86400}');assert.match(h.run('billingCard()'),/Cancellation scheduled. Premium access ends on/);
  h.run('membership.premium=false');assert.doesNotMatch(h.run('billingCard()'),/Cancellation scheduled/);
 });
+
+test('premium cannot remain unlocked beyond the verified cancellation deadline',()=>{
+ const h=harness();h.run('membership={premium:true,status:"active",accessEndsAt:Date.now()/1000-1}');
+ assert.equal(h.run('hasPremium()'),false);assert.doesNotMatch(h.run('billingCard()'),/Cancellation scheduled/);
+ h.run('membership.accessEndsAt="invalid"');assert.equal(h.run('hasPremium()'),false);
+ h.run('membership.accessEndsAt=Date.now()/1000+86400');assert.equal(h.run('hasPremium()'),true);
+});
