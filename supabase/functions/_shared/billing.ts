@@ -33,7 +33,7 @@ export async function ensureAccount(stripe:Stripe,u:{id:string}){
 export async function subscriptions(stripe:Stripe,cid:string){
  const subs=[];
  for await(const s of stripe.subscriptions.list({customer:cid,status:"all",limit:100})){
-   if(s.livemode)throw new Error("unexpected live subscription");
+   if(s.livemode!==false)throw new Error("unexpected live subscription");
    if(s.items.data.some(i=>Object.values(PRICES).includes(i.price.id as typeof PRICES[keyof typeof PRICES])))subs.push(s);
  }
  return subs;
@@ -44,9 +44,25 @@ export function classify(subs:Stripe.Subscription[],risk:boolean){
 }
 export async function refresh(stripe:Stripe,a:{user_id:string;stripe_customer_id:string;risk_review:boolean}){
  const subs=await subscriptions(stripe,a.stripe_customer_id);
+ const eligible=[];
+ for(const s of subs){
+   if(s.cancel_at&&s.cancel_at<=Date.now()/1000)continue;
+   if(s.status==="trialing"){
+     if(s.trial_end&&s.trial_end>Date.now()/1000)eligible.push(s);
+   }else if(s.status==="active"){
+     const id=typeof s.latest_invoice==="string"?s.latest_invoice:s.latest_invoice?.id;
+     if(id){
+       const invoice=await stripe.invoices.retrieve(id);
+       const customer=typeof invoice.customer==="string"?invoice.customer:invoice.customer?.id;
+       if(invoice.livemode!==false||customer!==a.stripe_customer_id)throw new Error("invoice ownership or mode mismatch");
+       if(invoice.status==="paid")eligible.push(s);
+     }
+   }
+ }
+ // Recheck ownership and refund/dispute flags after slow Stripe requests.
  const latest=await accountBy("user_id",a.user_id);
- const eligible=[];for(const s of subs){if(s.cancel_at&&s.cancel_at<=Date.now()/1000)continue;if(s.status==="trialing"){if(s.trial_end&&s.trial_end>Date.now()/1000)eligible.push(s);}else if(s.status==="active"){const id=typeof s.latest_invoice==="string"?s.latest_invoice:s.latest_invoice?.id;if(id){const invoice=await stripe.invoices.retrieve(id);if(invoice.status==="paid")eligible.push(s);}}}
- const result=classify(subs,Boolean(latest?.risk_review));result.premium=eligible.length>0&&!latest?.risk_review;if(result.status==="active"&&!result.premium)result.status="payment_pending";
+ if(!latest||latest.stripe_customer_id!==a.stripe_customer_id||typeof latest.risk_review!=="boolean")throw new Error("billing mapping changed");
+ const result=classify(subs,latest.risk_review);result.premium=eligible.length>0&&!latest.risk_review;if(result.status==="active"&&!result.premium)result.status="payment_pending";
  await patchAccount(a.user_id,{last_status:result.status,last_checked_at:new Date().toISOString()});
  const ends=eligible.map(s=>s.cancel_at ?? null);
  const accessEndsAt=result.premium&&ends.length>0&&ends.every(e=>typeof e==="number"&&Number.isFinite(e))?Math.max(...ends as number[]):null;
