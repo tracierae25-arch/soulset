@@ -704,8 +704,14 @@ function legal(x){window.open(x==='terms'?'terms.html':'privacy.html','_blank');
 /* ---- Sandbox account and billing client. Never enabled on the live domain. ---- */
 const BILLING_URL="https://nyeuidnbhrgxjylaanfk.supabase.co";
 const BILLING_PUBLIC_KEY="sb_publishable_aRw5XguXBdzz6Asbdf-kIw_8b7-A4AZ";
+function cancellationNotice(){
+ const end=membership.accessEndsAt;
+ if(!hasPremium()||typeof end!=="number"||!Number.isFinite(end)||end<=Date.now()/1000||end>253402300799)return "";
+ const date=new Date(end*1000).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+ return "Cancellation scheduled. Premium access ends on "+date+".";
+}
 function billingCard(){
- const status=membership.status==="unavailable"?"Membership could not be verified. Try again online.":hasPremium()?"Test Premium access is verified.":"No verified Premium access.";
+ const status=membership.status==="unavailable"?"Membership could not be verified. Try again online.":hasPremium()?(cancellationNotice()||"Test Premium access is verified."):"No verified Premium access.";
  return '<div class="card center"><p class="serif" style="font-size:1.25rem">Your test account</p><p class="muted">'+(billingUser?esc(billingUser.email||"Signed in"):"Sign in to test account access. No real payments.")+'</p><p class="muted">'+status+'</p><button class="btn btn-primary btn-block" onclick="'+(billingUser?"sandboxPaywall()":"openAccount()")+'">'+(billingUser?"Test membership":"Sign in or create account")+'</button>'+(billingUser?'<button class="link" onclick="refreshMembership(true)">Refresh membership</button> · <button class="link" onclick="signOutBilling()">Sign out</button>':"")+'<small class="fine">Your journal remains on this device and is not synced to your account.</small></div>';
 }
 function billingRerender(){if(document.getElementById("app").style.display==="flex")render(current);}
@@ -768,8 +774,8 @@ function sandboxPaywall(feature){
 async function billingAction(action,plan){
  if(billingBusy||!billingUser)return;billingBusy=true;const msg=document.getElementById("billingMessage"),requestUser=billingUser;
  try{if(msg)msg.textContent="Connecting to Stripe sandbox…";const result=await billingRequest(action,plan);if(billingUser!==requestUser)throw Error("Account changed. Please try again.");const u=new URL(result.url);
-  const checkout=action==="checkout"&&u.hostname==="checkout.stripe.com"&&/^\/(?:c\/)?pay\/cs_test_[A-Za-z0-9_]+$/.test(u.pathname);
-  const portal=action==="portal"&&u.hostname==="billing.stripe.com";
+  const checkout=action==="checkout"&&u.hostname==="checkout.stripe.com"&&/^\/(?:(?:c|g)\/)?pay\/cs_test_[A-Za-z0-9_]+$/.test(u.pathname);
+  const portal=action==="portal"&&u.hostname==="billing.stripe.com"&&u.pathname==="/p/session"&&/^test_[A-Za-z0-9_-]+$/.test(u.searchParams.get("secret")||"");
   if(u.protocol!=="https:"||u.username||u.password||u.port||!(checkout||portal))throw Error("Unexpected sandbox payment link.");location.assign(u.href);}
  catch(e){if(msg)msg.textContent=e.message||"Test billing unavailable.";else toast("Test billing unavailable.");}
  finally{billingBusy=false;}
