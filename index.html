@@ -283,8 +283,8 @@ small.fine{display:block;color:var(--faint);font-size:.72rem;text-align:center;m
 </div>
 
 <!-- PAYWALL / SHEETS -->
-<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
-<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Soulset options" tabindex="-1"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ============ Soulset: daily gratitude & wellbeing ============ */
@@ -662,6 +662,7 @@ function rMe(){
      ${row("Affirmation style",`<select id="affSel" onchange="S.settings.affirmation=this.value;save();toast('Updated ✦')" style="background:transparent;border:none;color:var(--gold);font-family:inherit;font-size:.92rem">${["Empowering","Gentle","Manifesting"].map(o=>`<option ${S.settings.affirmation===o?'selected':''}>${o}</option>`).join("")}</select>`)}
      ${row("Daily reminder",`<input aria-label="Daily reminder time" type="time" value="${esc(S.settings.reminder.time)}" onchange="setReminderTime(this.value)" style="width:auto;padding:.3rem .5rem;background:transparent;border:1px solid var(--line);color:var(--ink);font-family:inherit">`)}
      <div style="padding:.65rem 1.1rem 1rem"><button class="btn btn-ghost btn-block" onclick="downloadCalendarReminder()">Add to my calendar</button><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Download and import a daily calendar event. Your calendar handles the alert, even when Soulset is closed. Remove or edit the event in your calendar to change it; this app does not send push notifications.</p></div>
+     <p class="muted" style="font-size:.78rem;padding:0 1.1rem">Your exported backup can contain private journal entries and photos. Keep it somewhere secure.</p>
      ${row("Export my data",`<button class="link" onclick="exportData()" style="font-size:.85rem">Download</button>`)}
      ${SANDBOX_BILLING?"":hasPremium()?row("Premium preview",`<button class="link" onclick="manageSub()" style="font-size:.85rem">End preview</button>`):''}
      ${row("Restore purchase",`<button class="link" onclick="restore()" style="font-size:.85rem">Restore</button>`)}
@@ -830,8 +831,30 @@ function downloadCalendarReminder(){
 }
 
 /* ---- sheet/toast ---- */
-function openSheet(html){document.getElementById("sheet").innerHTML=html;document.getElementById("overlay").classList.add("open");}
-function closeSheet(){document.getElementById("overlay").classList.remove("open");}
+let sheetOpen=false, sheetReturnFocus=null;
+function openSheet(html){
+ const sheet=document.getElementById("sheet");
+ if(!sheetOpen)sheetReturnFocus=document.activeElement||null;
+ sheet.innerHTML=html;sheetOpen=true;
+ document.getElementById("overlay").classList.add("open");
+ const heading=sheet.querySelector?.("h2");
+ if(heading){heading.id="sheetHeading";heading.setAttribute("tabindex","-1");sheet.setAttribute("aria-labelledby","sheetHeading");sheet.removeAttribute("aria-label");heading.focus();}
+ else{sheet.removeAttribute?.("aria-labelledby");sheet.setAttribute?.("aria-label","Soulset options");sheet.focus?.();}
+}
+function closeSheet(){
+ document.getElementById("overlay").classList.remove("open");sheetOpen=false;
+ if(sheetReturnFocus?.isConnected)sheetReturnFocus.focus?.();sheetReturnFocus=null;
+}
+document.addEventListener?.("keydown",e=>{
+ if(!sheetOpen)return;
+ if(e.key==="Escape"){e.preventDefault();closeSheet();return;}
+ if(e.key!=="Tab")return;
+ const sheet=document.getElementById("sheet");
+ const focusable=Array.from(sheet.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length);
+ if(!focusable.length){e.preventDefault();sheet.focus();return;}
+ const current=document.activeElement,first=focusable[0],last=focusable[focusable.length-1];
+ if(!focusable.includes(current)||(e.shiftKey?current===first:current===last)){e.preventDefault();(e.shiftKey?last:first).focus();}
+});
 document.getElementById("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet();});
 let toastT;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1900);}
 
