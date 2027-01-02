@@ -66,8 +66,8 @@ test('invoice failure and cancellation reconcile state; full refund flags review
 test('server membership refresh grants only unexpired trials and paid active invoices, rejects failed/refunded/cancelled states',async()=>{
  const c=vm.createContext({Date,URL,Response,console});
  vm.runInContext(source('_shared/billing.ts'),c);
- const run=async(status,{paid=true,risk=false,trialEnd=Date.now()/1000+1000}={})=>{
-  c.sub={status,trial_end:trialEnd,latest_invoice:'fake-invoice',livemode:false,items:{data:[{price:{id:ids.yearly}}]}};
+ const run=async(status,{paid=true,risk=false,trialEnd=Date.now()/1000+1000,cancelAt=null}={})=>{
+  c.sub={status,cancel_at:cancelAt,trial_end:trialEnd,latest_invoice:'fake-invoice',livemode:false,items:{data:[{price:{id:ids.yearly}}]}};
   c.risk=risk;c.paid=paid;
   return vm.runInContext(`accountBy=async()=>({risk_review:risk});patchAccount=async()=>{};refresh({subscriptions:{list:async function*(){yield sub;}},invoices:{retrieve:async()=>({status:paid?"paid":"open"})}},{user_id:"fake",stripe_customer_id:"fake",risk_review:false})`,c);
  };
@@ -77,4 +77,8 @@ test('server membership refresh grants only unexpired trials and paid active inv
  assert.equal((await run('trialing',{trialEnd:Date.now()/1000-1000})).premium,false);
  for(const s of ['past_due','unpaid','incomplete','paused','canceled'])assert.equal((await run(s)).premium,false);
  assert.equal((await run('active',{risk:true})).premium,false);
+ const end=Math.floor(Date.now()/1000)+86400;
+ const scheduled=await run('active',{cancelAt:end});assert.equal(scheduled.premium,true);assert.equal(scheduled.accessEndsAt,end);
+ assert.equal((await run('active',{cancelAt:end-172800})).premium,false);
+ assert.equal((await run('active')).accessEndsAt,null);
 });
