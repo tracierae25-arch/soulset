@@ -46,15 +46,15 @@ async function prepare(context,billing){
    assert.equal(req.method(),'POST');assert.equal(req.headers().authorization,'Bearer test-fixture-only');
    const data=req.postDataJSON();billing.calls.push(data);
    if(data.action==='status')return json(route,billing.state);
-   if(data.action==='checkout')return json(route,{url:'https://checkout.stripe.com/c/pay/cs_test_browserfixture',plan:data.plan});
-   if(data.action==='portal')return json(route,{url:'https://billing.stripe.com/p/session/test_browserfixture'});
+   if(data.action==='checkout')return json(route,{url:'https://checkout.stripe.com/g/pay/cs_test_browserfixture',plan:data.plan});
+   if(data.action==='portal')return json(route,{url:'https://billing.stripe.com/p/session?secret=test_browserfixture'});
    return json(route,{error:'fixture'},400);
   }
-  if(u.hostname==='checkout.stripe.com'&&u.pathname==='/c/pay/cs_test_browserfixture'){
+  if(u.hostname==='checkout.stripe.com'&&u.pathname==='/g/pay/cs_test_browserfixture'){
    assert.equal(billing.calls.at(-1).action,'checkout');
    return route.fulfill({status:200,contentType:'text/html',body:'<html><head><title>FAKE checkout (no card)</title></head><body><h1>Simulated checkout only</h1><a href="'+home+'/?billing=returned">Return to Soulset</a></body></html>'});
   }
-  if(u.hostname==='billing.stripe.com'&&u.pathname==='/p/session/test_browserfixture'){
+  if(u.hostname==='billing.stripe.com'&&u.pathname==='/p/session'&&u.searchParams.get('secret')==='test_browserfixture'){
    return route.fulfill({status:200,contentType:'text/html',body:'<html><body><h1>Simulated billing portal only</h1><a href="'+home+'/?billing=returned">Return to Soulset</a></body></html>'});
   }
   // Fonts and any other external resource are blocked, not contacted.
