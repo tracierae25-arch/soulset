@@ -100,6 +100,15 @@ async function demoTest(browser,viewport){
   await checkNoOverflow(page);
   await nav(page,'Vision').click();await button(page,'Unlock with Premium ✦').click();
   assert.match(await page.locator('#sheet').innerText(),/No payment details/);
+  const dialog=page.getByRole('dialog');await dialog.waitFor({state:'visible'});
+  assert.ok(await dialog.getAttribute('aria-labelledby'));
+  await page.keyboard.press('Tab');
+  assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true);
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.equal(await button(page,'Unlock with Premium ✦').evaluate(el=>el===document.activeElement),true);
+  await button(page,'Unlock with Premium ✦').click();
   await button(page,'Unlock test preview ✦').click();
   await page.locator('#s-vision .lockcard').waitFor({state:'hidden'});
   await checkNoOverflow(page);
