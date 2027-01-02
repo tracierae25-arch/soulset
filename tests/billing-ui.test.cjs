@@ -59,3 +59,19 @@ test('checkout rejects live sessions, wrong action hosts, credentials and stale 
  h.run('finish({url:"https://checkout.stripe.com/c/pay/cs_test_dummy"})');await pending;
  assert.equal(h.navigations.length,0);
 });
+
+test('actual Stripe hosted checkout and sandbox portal URL shapes are accepted; live portal is rejected',async()=>{
+ const h=harness();h.run('billingUser={id:"synthetic"}');
+ for(const [action,url,accepted] of [
+ ["checkout","https://checkout.stripe.com/g/pay/cs_test_dummy#fixture",true],
+ ["portal","https://billing.stripe.com/p/session?secret=test_fixture",true],
+ ["portal","https://billing.stripe.com/p/session?secret=live_fixture",false],
+ ["portal","https://billing.stripe.com/p/session",false],
+ ["checkout","https://checkout.stripe.com/g/pay/cs_live_dummy",false]]){
+  const before=h.navigations.length;h.context.testUrl=url;h.run('billingRequest=async()=>({url:testUrl})');await h.run('billingAction("'+action+'","yearly")');assert.equal(h.navigations.length-before,Number(accepted));
+ }
+});
+test('scheduled cancellation displays the end date for verified Premium only',()=>{
+ const h=harness();h.run('membership={premium:true,status:"active",accessEndsAt:Date.now()/1000+86400}');assert.match(h.run('billingCard()'),/Cancellation scheduled. Premium access ends on/);
+ h.run('membership.premium=false');assert.doesNotMatch(h.run('billingCard()'),/Cancellation scheduled/);
+});
